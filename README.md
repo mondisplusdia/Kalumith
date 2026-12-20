@@ -7,13 +7,15 @@ sudo ./build.sh
 ```
 
 This builds a fresh live rootfs at
-`../Kalumith-build/build/rootfs` from the Ubuntu base rootfs, the package
-cache in `../Kalumith-build/Resources`, and the repository overlay. The
-previous rootfs, if present, is kept as `rootfs.old`.
+`../Kalumith-build/build/rootfs` from the Ubuntu base rootfs and repository
+overlay. The previous rootfs, if present, is kept as `rootfs.old`.
+
+The script downloads the Ubuntu base tarball, Ubuntu packages, and the
+Subiquity snap seed automatically when they are not already cached.
 
 The build requires root, `gcc`, `g++`, `make`, `libncurses` development
-headers, and network access for packages not present in the local package
-cache. Snap seed files must exist in `../Kalumith-build/Resources/snap-seed`.
+headers, network access, `curl`, and `snap`. Cached resources are stored in
+`../Kalumith-build/Resources/` when available.
 
 This repository builds a Linux live deployment environment and the host-side
 tools needed to install an operating system on a target machine.

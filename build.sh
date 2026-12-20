@@ -9,17 +9,23 @@ set -Eeuo pipefail
 #
 # Environment overrides:
 #   KALUMITH_BUILD_ROOT, KALUMITH_RESOURCES, KALUMITH_ROOTFS,
-#   KALUMITH_BASE_TARBALL, KALUMITH_SNAP_SEED
+#   KALUMITH_BASE_TARBALL, KALUMITH_BASE_URL, KALUMITH_SNAP_SEED
 #
-# Requires: root, network access for uncached Ubuntu packages, gcc, g++,
-# make, libncurses development headers, tar, chroot, mount.
+# The Ubuntu base tarball, Ubuntu packages, and Subiquity snap seed are
+# downloaded on demand when missing. Requires: root, network access, snap,
+# curl, gcc, g++, make, libncurses development headers, tar, chroot, mount.
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BUILD_ROOT=${KALUMITH_BUILD_ROOT:-"$REPO_ROOT/../Kalumith-build"}
 RESOURCES=${KALUMITH_RESOURCES:-"$BUILD_ROOT/Resources"}
 ROOTFS=${KALUMITH_ROOTFS:-"$BUILD_ROOT/build/rootfs"}
 BASE_TARBALL=${KALUMITH_BASE_TARBALL:-"$RESOURCES/ubuntu-base-26.04.1-base-amd64.tar.gz"}
+BASE_URL=${KALUMITH_BASE_URL:-"https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz"}
+BASE_SHA256="a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a"
 SNAP_SEED=${KALUMITH_SNAP_SEED:-"$RESOURCES/snap-seed"}
+SNAPD_REV=28332
+CORE24_REV=2322
+SUBIQUITY_REV=7403
 STAGE="${ROOTFS}.build"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -29,46 +35,89 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-for cmd in tar chroot mount umount mountpoint gcc g++ make; do
+for cmd in tar chroot mount umount mountpoint gcc g++ make curl sha256sum; do
     command -v "$cmd" >/dev/null 2>&1 || {
         echo "Missing required host command: $cmd" >&2
         exit 1
     }
 done
 
-[ -f "$BASE_TARBALL" ] || {
-    echo "Missing base tarball: $BASE_TARBALL" >&2
-    echo "Set KALUMITH_BASE_TARBALL or populate the build cache." >&2
-    exit 1
+for f in \
+    "$REPO_ROOT/Resources/ms-sys/ms-sys-2.8.0.tar.gz" \
+    "$REPO_ROOT/Resources/bcd-sys/Linux/bcd-sys.sh" \
+    "$REPO_ROOT/Resources/userspace-packages.txt" \
+    "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service"; do
+    [ -f "$f" ] || {
+        echo "Missing required repository file: $f" >&2
+        exit 1
+    }
+done
+
+ensure_base() {
+    if [ -f "$BASE_TARBALL" ] && \
+       printf '%s  %s\n' "$BASE_SHA256" "$BASE_TARBALL" | sha256sum -c - >/dev/null 2>&1; then
+        return
+    fi
+    log "Downloading Ubuntu base rootfs"
+    mkdir -p "$(dirname "$BASE_TARBALL")"
+    local part="${BASE_TARBALL}.part"
+    rm -f "$part"
+    curl -fL --retry 3 --retry-delay 2 -o "$part" "$BASE_URL"
+    printf '%s  %s\n' "$BASE_SHA256" "$part" | sha256sum -c -
+    mv -f "$part" "$BASE_TARBALL"
 }
-[ -f "$RESOURCES/Packages" ] || {
-    echo "Missing local package index: $RESOURCES/Packages" >&2
-    exit 1
+
+ensure_snap_seed() {
+    if [ -f "$SNAP_SEED/seed.yaml" ] && \
+       find "$SNAP_SEED/snaps" -maxdepth 1 -name '*.snap' -print -quit 2>/dev/null | grep -q .; then
+        return
+    fi
+    command -v snap >/dev/null 2>&1 || {
+        echo "snap is required to download the Subiquity seed" >&2
+        exit 1
+    }
+    log "Downloading Subiquity snap seed"
+    rm -rf "$SNAP_SEED"
+    mkdir -p "$SNAP_SEED/snaps" "$SNAP_SEED/assertions"
+    local tmp
+    tmp=$(mktemp -d)
+    snap download --revision="$SNAPD_REV" --target-directory="$tmp" snapd
+    snap download --revision="$CORE24_REV" --target-directory="$tmp" core24
+    snap download --revision="$SUBIQUITY_REV" --target-directory="$tmp" subiquity
+    mv "$tmp"/*.snap "$SNAP_SEED/snaps/"
+    mv "$tmp"/*.assert "$SNAP_SEED/assertions/"
+
+    local model key
+    model="$tmp/generic-classic.model"
+    snap known --remote model series=16 model=generic-classic brand-id=generic > "$model"
+    key=$(sed -n 's/^sign-key-sha3-384: //p' "$model")
+    snap known --remote account-key public-key-sha3-384="$key" \
+        > "$SNAP_SEED/assertions/account-key"
+    snap known --remote account account-id=generic \
+        > "$SNAP_SEED/assertions/account"
+    cp "$model" "$SNAP_SEED/assertions/model"
+    cat > "$SNAP_SEED/seed.yaml" <<EOF
+snaps:
+  -
+    name: snapd
+    channel: stable
+    file: snapd_${SNAPD_REV}.snap
+  -
+    name: core24
+    channel: stable
+    file: core24_${CORE24_REV}.snap
+  -
+    name: subiquity
+    channel: 26.04/stable
+    classic: true
+    file: subiquity_${SUBIQUITY_REV}.snap
+EOF
+    snap debug validate-seed "$SNAP_SEED/seed.yaml" >/dev/null 2>&1 || true
+    rm -rf "$tmp"
 }
-find "$RESOURCES" -maxdepth 1 -name '*.deb' -print -quit | grep -q . || {
-    echo "No .deb packages found in $RESOURCES" >&2
-    exit 1
-}
-[ -d "$SNAP_SEED" ] || {
-    echo "Missing snap seed cache: $SNAP_SEED" >&2
-    exit 1
-}
-[ -f "$REPO_ROOT/Resources/ms-sys/ms-sys-2.8.0.tar.gz" ] || {
-    echo "Missing vendored ms-sys source" >&2
-    exit 1
-}
-[ -f "$REPO_ROOT/Resources/bcd-sys/Linux/bcd-sys.sh" ] || {
-    echo "Missing vendored BCD-SYS source" >&2
-    exit 1
-}
-[ -f "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service" ] || {
-    echo "Missing rootfs overlay" >&2
-    exit 1
-}
-[ -f "$REPO_ROOT/Resources/userspace-packages.txt" ] || {
-    echo "Missing package manifest" >&2
-    exit 1
-}
+
+ensure_base
+ensure_snap_seed
 
 log "Building mainmenu on the host"
 make -C "$REPO_ROOT/mainmenu" >/dev/null
@@ -100,26 +149,18 @@ cleanup() {
 trap cleanup EXIT
 
 log "Mounting build environment"
-mkdir -p "$STAGE/tmp/kalumith-resources"
 mount --bind /dev "$STAGE/dev"; MOUNTS+=("$STAGE/dev")
 mount --bind /proc "$STAGE/proc"; MOUNTS+=("$STAGE/proc")
 mount --bind /sys "$STAGE/sys"; MOUNTS+=("$STAGE/sys")
-mount --bind "$RESOURCES" "$STAGE/tmp/kalumith-resources"
-MOUNTS+=("$STAGE/tmp/kalumith-resources")
 
-log "Configuring chroot apt and local package source"
+log "Configuring chroot apt"
 rm -f "$STAGE/etc/resolv.conf"
 cp /etc/resolv.conf "$STAGE/etc/resolv.conf"
-cat > "$STAGE/etc/apt/sources.list.d/kalumith-local.list" <<'EOF'
-deb [trusted=yes] file:/tmp/kalumith-resources ./
-EOF
-
 cat > "$STAGE/usr/sbin/policy-rc.d" <<'EOF'
 #!/bin/sh
 exit 101
 EOF
 chmod 0755 "$STAGE/usr/sbin/policy-rc.d"
-
 cp "$REPO_ROOT/Resources/userspace-packages.txt" "$STAGE/tmp/kalumith-packages.txt"
 
 log "Installing rootfs packages"
@@ -182,7 +223,6 @@ EOF
 rm -rf "$MSYS_TMP"
 
 log "Cleaning rootfs temporary apt state"
-rm -f "$STAGE/etc/apt/sources.list.d/kalumith-local.list"
 rm -f "$STAGE/usr/sbin/policy-rc.d"
 rm -f "$STAGE/tmp/kalumith-packages.txt"
 rm -rf "$STAGE/var/lib/apt/lists/"*
@@ -195,7 +235,6 @@ for p in "${MOUNTS[@]}"; do
     if mountpoint -q "$p"; then umount "$p"; fi
 done
 MOUNTS=()
-rmdir "$STAGE/tmp/kalumith-resources" 2>/dev/null || true
 
 if [ -e "$ROOTFS" ]; then
     log "Preserving existing rootfs as ${ROOTFS}.old"
