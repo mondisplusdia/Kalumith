@@ -1,5 +1,9 @@
 # Kalumith
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+> 友情链接：[LINUX DO](https://linux.do/)
+
 ## One-command rootfs build
 
 ```bash
