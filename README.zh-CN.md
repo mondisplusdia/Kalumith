@@ -6,6 +6,12 @@
 
 > 友情链接：[LINUX DO](https://linux.do/)
 
+## 致谢
+
+感谢 [jpz4085](https://github.com/jpz4085) 的
+[BCD-SYS](https://github.com/jpz4085/BCD-SYS)，以及 Henrik Carlqvist 的
+[MS-SYS](http://ms-sys.sourceforge.net/)。
+
 ## 一键构建 rootfs
 
 ```bash

@@ -6,6 +6,12 @@
 
 > 友情链接：[LINUX DO](https://linux.do/)
 
+## Acknowledgements
+
+Thanks to [jpz4085](https://github.com/jpz4085) for
+[BCD-SYS](https://github.com/jpz4085/BCD-SYS), and Henrik Carlqvist for
+[MS-SYS](http://ms-sys.sourceforge.net/).
+
 ## One-command rootfs build
 
 ```bash
