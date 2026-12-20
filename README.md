@@ -1,5 +1,20 @@
 # Kalumith
 
+## One-command rootfs build
+
+```bash
+sudo ./build.sh
+```
+
+This builds a fresh live rootfs at
+`../Kalumith-build/build/rootfs` from the Ubuntu base rootfs, the package
+cache in `../Kalumith-build/Resources`, and the repository overlay. The
+previous rootfs, if present, is kept as `rootfs.old`.
+
+The build requires root, `gcc`, `g++`, `make`, `libncurses` development
+headers, and network access for packages not present in the local package
+cache. Snap seed files must exist in `../Kalumith-build/Resources/snap-seed`.
+
 This repository builds a Linux live deployment environment and the host-side
 tools needed to install an operating system on a target machine.
 

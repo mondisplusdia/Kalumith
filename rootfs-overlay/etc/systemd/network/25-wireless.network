@@ -1,0 +1,5 @@
+[Match]
+Name=wl* mlan*
+
+[Network]
+DHCP=yes
