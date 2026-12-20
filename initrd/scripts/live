@@ -1,0 +1,90 @@
+#!/bin/sh
+# Live squashfs + overlay root for Kalumith.
+# Sourced by the stock initramfs-tools /init when boot=live is on the kernel command line.
+
+mount_top() { :; }
+mount_premount() { :; }
+
+mountroot() {
+    local d dev="" tries=0 pdev="" vendor="" device="" use_toram=0
+
+    if grep -qw toram /proc/cmdline; then
+        use_toram=1
+    fi
+
+    # Surface Laptop 2 uses Marvell 88W8897 (mwifiex_pcie). Load the in-tree
+    # cfg80211/mwifiex pairing during initramfs, before the root filesystem's
+    # DKMS iwlwifi cfg80211 backport can claim the cfg80211 module name.
+    for pdev in /sys/bus/pci/devices/*; do
+        [ -r "$pdev/vendor" ] || continue
+        vendor=$(cat "$pdev/vendor" 2>/dev/null)
+        device=$(cat "$pdev/device" 2>/dev/null)
+        if [ "$vendor" = "0x11ab" ]; then
+            case "$device" in
+                0x2b38|0x2b40|0x2b42)
+                    modprobe mwifiex_pcie 2>/dev/null || true
+                    break
+                    ;;
+            esac
+        fi
+    done
+
+    log_begin_msg "Locating Kalumith live medium"
+
+    # Make sure the devices and filesystem modules we need are ready.
+    for m in isofs overlay ahci usb-storage uas xhci_pci; do
+        modprobe "$m" 2>/dev/null || true
+    done
+    # overlay is not part of the stock initrd modules.dep; load it explicitly.
+    insmod /usr/lib/modules/$(uname -r)/kernel/fs/overlayfs/overlay.ko 2>/dev/null || true
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm settle 2>/dev/null || true
+    else
+        sleep 2
+    fi
+
+    mkdir -p /run/live/medium /run/live/rootfs /run/live/overlay
+
+    while [ -z "$dev" ] && [ "$tries" -lt 30 ]; do
+        for d in /dev/sr* /dev/sd* /dev/vd* /dev/nvme* /dev/mmcblk*; do
+            [ -b "$d" ] || continue
+            if mount -t iso9660 -o ro "$d" /run/live/medium 2>/dev/null; then
+                if [ -f /run/live/medium/live/filesystem.squashfs ]; then
+                    dev="$d"
+                    break
+                fi
+                umount /run/live/medium 2>/dev/null || true
+            fi
+        done
+        if [ -z "$dev" ]; then
+            tries=$((tries + 1))
+            sleep 1
+        fi
+    done
+
+    if [ -z "$dev" ]; then
+        panic "Kalumith live medium not found"
+    fi
+
+    if [ "$use_toram" = 1 ]; then
+        log_begin_msg "Copying live root to RAM"
+        mount -t tmpfs -o size=50%,mode=0755 tmpfs /run/live/overlay \
+            || panic "Failed to mount RAM overlay tmpfs"
+        cp /run/live/medium/live/filesystem.squashfs /run/live/overlay/live-squashfs.img \
+            || panic "Failed to copy live squashfs to RAM"
+        umount /run/live/medium 2>/dev/null || true
+        mount -t squashfs -o ro,loop /run/live/overlay/live-squashfs.img /run/live/rootfs \
+            || panic "Failed to mount live squashfs from RAM"
+    else
+        log_begin_msg "Mounting live root from ${dev}"
+        mount -t squashfs -o ro,loop /run/live/medium/live/filesystem.squashfs /run/live/rootfs \
+            || panic "Failed to mount live squashfs"
+        mount -t tmpfs -o size=50%,mode=0755 tmpfs /run/live/overlay \
+            || panic "Failed to mount overlay tmpfs"
+    fi
+    mkdir -p /run/live/overlay/upper /run/live/overlay/work
+    mount -t overlay overlay \
+        -o lowerdir=/run/live/rootfs,upperdir=/run/live/overlay/upper,workdir=/run/live/overlay/work \
+        /root || panic "Failed to mount overlay root"
+    log_end_msg
+}

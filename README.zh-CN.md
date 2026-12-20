@@ -32,10 +32,10 @@ Subiquity snap seed。
 要求：
 1. 确认当前目录是 Kalumith 仓库根目录，检查 README.md、build.sh、Resources/bcd-sys 和 rootfs-overlay 是否存在。
 2. 执行 `sudo ./build.sh` 构建 rootfs。脚本需要网络、snap、curl、gcc、g++、make 和 libncurses 开发头文件；缺少依赖时先安装或停止并说明原因。
-3. rootfs 输出到 `../Kalumith-build/build/rootfs`。参考 README.md 的 Build 章节，先将新 rootfs 同步到 `../Kalumith-build/build/live-stage`（参考现有 live-stage 与 rootfs 的差异，保留必要的 live 文件），再生成 `build/iso/live/filesystem.squashfs`，并使用现有的 vmlinuz、initrd 和 GRUB 骨架组装 ISO。
+3. rootfs 输出到 `../Kalumith-build/build/rootfs`。参考 README.md 的 Build 章节，先将新 rootfs 同步到 `../Kalumith-build/build/live-stage`（参考现有 live-stage 与 rootfs 的差异，保留必要的 live 文件），再生成 `iso/live/filesystem.squashfs`，并使用仓库内的 `iso/` 骨架（`live/vmlinuz`、`live/initrd`、`boot/grub/grub.cfg`）组装 ISO。
 4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
-6. 如果 `../Kalumith-build/build/iso`、initrd 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
+6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
 7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
 8. 最后报告：执行的命令、rootfs 路径、ISO 路径、SHA256、ISO 大小、验证结果，以及任何失败或缺失项。
 ```
@@ -52,6 +52,9 @@ Subiquity snap seed。
 | `mainmenu/` | C++ ncurses 网络/代理设置菜单 |
 | `Resources/bcd-sys/` | BCD-SYS 上游源码和模板 |
 | `Resources/userspace-packages.txt` | live rootfs 的软件包清单 |
+| `initrd/` | 解包后的 live initrd 源码 |
+| `iso/` | ISO 启动骨架（vmlinuz、initrd、GRUB 配置） |
+| `scripts/` | 辅助脚本，例如 `pack-initrd.sh` |
 | `Lab/` | 镜像内的 Agent 指令和工具清单 |
 
 生成的 rootfs、live 暂存目录和 ISO 镜像不提交到 Git，而是保存在
@@ -213,20 +216,25 @@ install -m 0755 mainmenu ../Kalumith-build/build/rootfs/usr/local/sbin/mainmenu
 ```
 
 随后重新暂存 ISO rootfs，使用 `mksquashfs` 打包，并使用
-`grub-mkrescue` 组装 ISO。live initrd 维护在
-`../Kalumith-build/build/live-work/initrd`，并打包到
-`../Kalumith-build/build/iso/live/initrd`。
+`grub-mkrescue` 组装 ISO。live initrd 源码位于 `initrd/`；使用下面的
+命令重新生成 `iso/live/initrd`：
+
+```bash
+sudo ./scripts/pack-initrd.sh
+```
 
 squashfs 文件系统使用 zstd 压缩，等级为 19：
 
 ```bash
 mksquashfs ../Kalumith-build/build/live-stage \
-  ../Kalumith-build/build/iso/live/filesystem.squashfs \
+  iso/live/filesystem.squashfs \
   -noappend -comp zstd -Xcompression-level 19 -b 131072
 grub-mkrescue -V KALUMITH \
   -o ../Kalumith-build/build/kalumith-amd64.iso \
-  ../Kalumith-build/build/iso
+  iso
 ```
+
+`iso/live/filesystem.squashfs` 是生成的构建产物，Git 会忽略它。
 
 ## 许可证
 
