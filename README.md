@@ -194,6 +194,14 @@ grub-mkrescue -V KALUMITH \
   ../Kalumith-build/build/iso
 ```
 
+## License
+
+Kalumith is licensed under the GNU General Public License v3.0 only
+(`GPL-3.0-only`). See [LICENSE](LICENSE).
+
+The vendored BCD-SYS source is also GPLv3; its license is included at
+`Resources/bcd-sys/LICENSE`.
+
 ## MCP and skill roadmap
 
 The intended agent integration is:
