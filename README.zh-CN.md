@@ -1,5 +1,7 @@
 # Kalumith
 
+## Use it at your own risk    本作品不保证你的数据安全，请谨慎使用
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 > 友情链接：[LINUX DO](https://linux.do/)
