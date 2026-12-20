@@ -1,0 +1,13 @@
+# Generated build outputs are kept outside Git in ../Kalumith-build
+build/
+*.iso
+*.squashfs
+*.pyc
+__pycache__/
+.DS_Store
+
+# Compiled mainmenu binary
+mainmenu/mainmenu
+
+# Local VM/runtime artifacts
+Lab/vm/

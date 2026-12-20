@@ -1,0 +1,21 @@
+[Unit]
+Description=Kalumith network setup menu
+After=systemd-networkd.service
+Wants=systemd-networkd.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+Environment=TERM=linux
+Environment=LANG=C.UTF-8
+ExecStart=/usr/local/sbin/mainmenu --shell-on-exit
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=no
+
+[Install]
+WantedBy=multi-user.target

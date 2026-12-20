@@ -1,0 +1,4 @@
+BCD-SYS upstream: https://github.com/jpz4085/BCD-SYS
+Commit: b87f498568b661f65af15f4f8a5273da4d6a4fe8
+Installed: 2026-12-20
+Local integration patch: create EFI/Microsoft/Recovery before writing the recovery BCD.

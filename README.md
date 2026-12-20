@@ -1,0 +1,208 @@
+# Kalumith
+
+This repository builds a Linux live deployment environment and the host-side
+tools needed to install an operating system on a target machine.
+
+Last updated: 2026-12-20.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `mainmenu/` | C++ ncurses network/proxy setup menu |
+| `Resources/bcd-sys/` | BCD-SYS upstream source and templates |
+| `Resources/userspace-packages.txt` | Package manifest of the live rootfs |
+| `Lab/` | Image-side agent instructions and tool list |
+
+The generated rootfs, live staging tree, and ISO images are kept outside Git
+in `../Kalumith-build/`. The latest image is:
+
+```text
+../Kalumith-build/build/kalumith-amd64.iso
+```
+
+## Live image
+
+The live image is built from an Ubuntu 26.04.1 rootfs with:
+
+- kernel `7.0.0-48-generic`
+- `systemd-networkd` and `systemd-resolved`
+- Wi-Fi support for `wl*` and `mlan*` interfaces
+- Marvell `mwifiex` firmware and in-tree `cfg80211` for Surface-class hardware
+- `wpa_supplicant`, `iw`, `rfkill`, and `iwlwifi`/Marvell firmware
+- OpenSSH with root password login enabled after mainmenu sets a root password
+- `rsync`, `wimlib-imagex`, `hivex`, `hivexregedit`, `ntfs-3g`
+- `squashfs-tools`
+- BCD-SYS at `/usr/local/bin/bcd-sys`
+- agent instructions at `/root/AGENTS.md` and tool inventory at
+  `/root/TOOLS.md`
+
+The live root is loaded into RAM with `toram`; the initramfs copies
+`filesystem.squashfs` to tmpfs, unmounts the ISO medium, and uses a RAM-backed
+overlay. After boot, the USB installer is no longer required.
+
+The GRUB command line includes:
+
+```text
+boot=live toram root=/dev/ram0 console=tty0 console=ttyS0,115200n8
+```
+
+## Tool inventory
+
+See [TOOLS.md](TOOLS.md) for the full categorized tool list with versions and
+known gaps. Highlights:
+
+Partitioning and filesystems:
+
+- `fdisk`, `sfdisk`, `cfdisk`, `sgdisk`, `gdisk`, `parted`
+- `blkid`, `lsblk`, `wipefs`, `partprobe`, `partx`
+- `mkfs.vfat`, `mkfs.ntfs`, `ntfs-3g`, `ntfsfix`, `ntfsclone`, `ntfsresize`
+- `mkfs.ext4`, `mkfs.xfs`, `mkfs.btrfs`, `mkfs.exfat`, `fsck.exfat`
+- `mkfs.f2fs`, `fsck.f2fs`, `mkswap`, `cryptsetup`
+- `testdisk`, `photorec`
+
+Windows deployment:
+
+- `wimlib-imagex`, `wimapply`, `wiminfo`, `wimextract`, `wimcapture`
+- `hivexsh`, `hivexregedit`, `hivexget`, `chntpw`, `efibootmgr`
+- `ms-sys`
+- `bcd-sys` and its helpers, with data at `/usr/local/share/BCD-SYS`
+
+Linux installation and BIOS boot:
+
+- `subiquity` 26.04.1 and `curtin` (seeded via `snapd`, with `core24`)
+- `grub-pc-bin` with `/usr/lib/grub/i386-pc` modules for BIOS targets
+- `mksquashfs` / `unsquashfs` for inspecting and unpacking images
+
+Network, download, and diagnostics:
+
+- `curl`, `wget`, `aria2c`, `git`, `rsync`
+- `ssh`, `scp`, `sftp`, `openssl`, `jq`, `tcpdump`
+
+Archives and editors:
+
+- `zip`, `unzip`, `7z`, `cabextract`, `tar`, `xz`, `zstd`, `gzip`
+- `nano`, `vim`
+
+`ms-sys` is not available in the Ubuntu 26.04 archive; it was built from
+upstream 2.8.0 and installed as `/usr/bin/ms-sys`. Provenance is stored at
+`/usr/share/doc/ms-sys/README`.
+
+## mainmenu
+
+`mainmenu` runs on `tty1` and provides root password setup, network selection,
+HTTP proxy configuration, and a root shell. See
+[mainmenu/README.md](mainmenu/README.md).
+
+Wi-Fi currently supports open networks and WPA/WPA2-PSK. WPA3-SAE and
+802.1X/enterprise networks are not yet implemented.
+
+## Windows deployment
+
+The Windows research path uses:
+
+1. GPT with ESP, MSR, and NTFS Windows partitions.
+2. `wimlib-imagex apply` to expand `install.wim`.
+3. BCD and boot files configured by BCD-SYS.
+4. UEFI/BIOS boot entry creation as needed.
+
+BCD-SYS replaces the earlier custom BCD builder. It is a GPLv3 shell utility
+from <https://github.com/jpz4085/BCD-SYS> that copies the Windows
+boot files and builds both the main BCD store and the recovery store. It uses
+its own Windows 10/11 equivalent template instead of the target
+`Windows\System32\Config\BCD-Template`.
+
+Installed entry points:
+
+```text
+/usr/local/bin/bcd-sys
+/usr/local/bin/attach-vhdx
+/usr/local/bin/detach-vhdx
+/usr/local/share/BCD-SYS/
+```
+
+Example for a UEFI target:
+
+```bash
+bcd-sys -f uefi -s /mnt/esp -c /mnt/win
+```
+
+BCD-SYS dependencies installed in the image include `hivexsh`,
+`hivexregedit`, `peres`/`readpe` (pev), `xxd`, `hexdump`, `fatattr`,
+`setfattr`, `ms-sys`, `efibootmgr`, and `qemu-nbd`/`qemu-img` for VHDX
+support. The upstream source is vendored in `Resources/bcd-sys/`.
+
+A local integration patch ensures `EFI/Microsoft/Recovery` exists before
+writing the recovery BCD.
+
+## Validation status
+
+On 2026-12-20, BCD-SYS (upstream commit
+`b87f498568b661f65af15f4f8a5273da4d6a4fe8`) was tested against Windows 10
+Enterprise LTSC 2019 in QEMU/OVMF:
+
+```bash
+bcd-sys -f uefi -s /mnt/esp -c /mnt/win
+```
+
+The generated main BCD had `KeyName=BCD00000000`, `System=1`, and
+`FirmwareModified=1`; its OS loader had no WinPE marker (`26000022`).
+BCD-SYS also created the recovery BCD. Windows Boot Manager reached the
+Chinese Windows 10 OOBE screen.
+
+One VM-only display issue was observed: with the default QXL video device,
+the OOBE went black after the welcome quote. Switching the libvirt video
+model to standard VGA restored the OOBE UI; this was not a BCD or Windows
+installation failure. After advancing past the region/language page, the VM
+again showed a black screen with QEMU CPU active but no disk activity and an
+unresponsive Shift+F10. This is a post-boot OOBE/VM display or OOBE-state
+issue rather than a boot-chain failure; reaching the OOBE page already
+validates the BCD and Windows Boot Manager path.
+
+An earlier VMware test confirmed that the QEMU black screen was a QEMU/OVMF
+display or OOBE-state issue rather than a BCD or Windows deployment failure.
+
+On 2026-12-20, the image was extended with `grub-pc-bin`, `snapd`, and a local
+snap seed for `core24`, `snapd`, and `subiquity` (which contains `curtin`).
+The rebuilt ISO booted and seeded the snaps without network access; `snap list`
+reported `core24`, `snapd`, and `subiquity`, and both `curtin --help` and
+`subiquity --help` worked. `/usr/lib/grub/i386-pc` contained 320 BIOS modules.
+
+## Build
+
+The mainmenu is built with:
+
+```bash
+cd mainmenu
+make
+install -m 0755 mainmenu ../Kalumith-build/build/rootfs/usr/local/sbin/mainmenu
+```
+
+The ISO rootfs is then re-staged, squashed with `mksquashfs`, and assembled
+with `grub-mkrescue`. The live initrd is maintained under
+`../Kalumith-build/build/live-work/initrd` and packed into
+`../Kalumith-build/build/iso/live/initrd`.
+
+The squashfs filesystem uses zstd compression at level 19:
+
+```bash
+mksquashfs ../Kalumith-build/build/live-stage \
+  ../Kalumith-build/build/iso/live/filesystem.squashfs \
+  -noappend -comp zstd -Xcompression-level 19 -b 131072
+grub-mkrescue -V KALUMITH \
+  -o ../Kalumith-build/build/kalumith-amd64.iso \
+  ../Kalumith-build/build/iso
+```
+
+## MCP and skill roadmap
+
+The intended agent integration is:
+
+1. a deterministic installer engine with high-level JSON actions;
+2. an MCP server exposing only `plan`, `execute`, `status`, and verification
+   tools, never a raw shell;
+3. a `SKILL.md` that requires disk inventory, a presented install plan, and
+   explicit confirmation before destructive actions.
+
+This is planned work; the current ISO is still a live deployment and network
+preparation environment rather than a one-command installer.
