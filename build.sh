@@ -51,6 +51,8 @@ for f in \
     "$REPO_ROOT/third-party/LxgwBright-Code/SHA256SUMS" \
     "$REPO_ROOT/third-party/README.md" \
     "$REPO_ROOT/rootfs-overlay/etc/kmscon/kmscon.conf" \
+    "$REPO_ROOT/rootfs-overlay/etc/systemd/system/kmsconvt@.service.d/10-kalumith-hidpi.conf" \
+    "$REPO_ROOT/rootfs-overlay/usr/local/sbin/kmscon-dpi-update" \
     "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service"; do
     [ -f "$f" ] || {
         echo "Missing required repository file: $f" >&2
@@ -195,7 +197,8 @@ rm -f "$STAGE/etc/systemd/system/getty.target.wants/kmsconvt@tty1.service"
 
 log "Applying rootfs overlay"
 cp -a "$REPO_ROOT/rootfs-overlay/." "$STAGE/"
-chmod 0755 "$STAGE/usr/local/sbin/wifi-up.sh"
+chmod 0755 "$STAGE/usr/local/sbin/wifi-up.sh" \
+    "$STAGE/usr/local/sbin/kmscon-dpi-update"
 install -D -m 0644 "$REPO_ROOT/mainmenu/mainmenu.service" \
     "$STAGE/etc/systemd/system/mainmenu.service"
 install -D -m 0644 "$REPO_ROOT/mainmenu/mainmenu-console.service" \

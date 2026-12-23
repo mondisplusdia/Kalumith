@@ -244,6 +244,7 @@ bcd-sys -f uefi -s /mnt/esp -c /mnt/win
 |---|---|
 | `mksquashfs` / `unsquashfs` | SquashFS 制作/查看/解包（`unsquashfs -l`、`unsquashfs -d`，squashfs-tools 4.7.5） |
 | `kmscon` | KMS/DRM 系统控制台；tty1 运行 mainmenu，其余 VT 通过 `autovt@` 启动 |
+| `kmscon-dpi-update` | kmscon 启动前按显示 EDID 更新 `font-dpi` |
 | `mainmenu` | tty1 网络/代理/root 密码菜单 |
 | `LXGW Bright Code` | kmscon 控制台字体（SIL OFL 1.1，`/usr/share/fonts/truetype/lxgw-bright-code/`） |
 | `bcd-sys` | Windows BCD/启动文件配置 |

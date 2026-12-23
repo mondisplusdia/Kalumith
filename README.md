@@ -53,14 +53,14 @@ headers, network access, `curl`, and `snap`. Cached resources are stored in
 4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
 6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
-7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
+7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/local/sbin/kmscon-dpi-update`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
 8. 最后报告：执行的命令、rootfs 路径、ISO 路径、SHA256、ISO 大小、验证结果，以及任何失败或缺失项。
 ```
 
 This repository builds a Linux live deployment environment and the host-side
 tools needed to install an operating system on a target machine.
 
-Last updated: 2026-12-23.
+Last updated: 2026-12-24.
 
 ## Layout
 
@@ -170,6 +170,15 @@ The live rootfs installs Ubuntu's `kmscon` package. The configuration at
 at 16px, and sets `TERM=xterm-256color` for sessions. New VTs use
 `kmsconvt@` through the `autovt@` alias; `tty1` is handled by
 `mainmenu.service` as described above.
+
+Before kmscon starts, `kmscon-dpi-update` (run as an `ExecStartPre` hook by
+`mainmenu.service` and the `kmsconvt@` drop-in) reads the connected DRM
+connector's EDID and updates `font-dpi` in `/etc/kmscon/kmscon.conf`. The
+16pt font size is kept; the PPI changes the rendered pixel height. When EDID
+physical dimensions are missing or implausible, it falls back to a
+resolution-based scale (192/144/96 DPI). kmscon has a single font setting,
+so mixed-DPI multi-monitor setups use one chosen value; the kernel-console
+fallback and GRUB menu are not scaled.
 
 The font family is vendored under
 [`third-party/LxgwBright-Code/`](third-party/LxgwBright-Code/) as unmodified

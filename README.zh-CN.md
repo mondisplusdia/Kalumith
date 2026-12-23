@@ -49,14 +49,14 @@ Subiquity snap seed。
 4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
 6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
-7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
+7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/local/sbin/kmscon-dpi-update`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
 8. 最后报告：执行的命令、rootfs 路径、ISO 路径、SHA256、ISO 大小、验证结果，以及任何失败或缺失项。
 ```
 
 本仓库用于构建 Linux live 部署环境，以及向目标机器安装操作系统所需的
 主机侧工具。
 
-最后更新：2026-12-23。
+最后更新：2026-12-24。
 
 ## 目录结构
 
@@ -161,6 +161,13 @@ live rootfs 会安装 Ubuntu 的 `kmscon` 软件包。`/etc/kmscon/kmscon.conf`
 使用 Pango 字体引擎和 16px 的 `LXGW Bright Code`，并为会话设置
 `TERM=xterm-256color`。新 VT 通过 `autovt@` 别名使用 `kmsconvt@`；
 `tty1` 由上述 `mainmenu.service` 管理。
+
+在 kmscon 启动前，`kmscon-dpi-update`（由 `mainmenu.service` 和
+`kmsconvt@` 的 drop-in 作为 `ExecStartPre` 执行）会读取已连接 DRM 接口的
+EDID，并更新 `/etc/kmscon/kmscon.conf` 中的 `font-dpi`。字号保持 16pt，
+PPI 的变化会改变最终渲染的像素高度。EDID 物理尺寸缺失或不合理时，会
+按分辨率回退（192/144/96 DPI）。kmscon 只有一套字体设置，因此多屏
+DPI 不一致时只会采用一个值；内核控制台回退和 GRUB 菜单不做缩放。
 
 字体家族以未经修改的 TTF 文件形式内置在
 [`third-party/LxgwBright-Code/`](third-party/LxgwBright-Code/)，使用

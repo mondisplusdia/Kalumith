@@ -31,6 +31,12 @@ program. `kmsconvt@tty1.service` is masked and the service conflicts with
 `getty@tty1.service`, so the menu is the only owner of `tty1`. Other VTs use
 kmscon through the `autovt@` alias supplied by the `kmscon` package.
 
+`mainmenu.service` runs `kmscon-dpi-update` as an `ExecStartPre` hook before
+starting kmscon. The same hook is installed as a `kmsconvt@` drop-in so other
+VTs also get the current display DPI. It derives the DPI from the connected
+DRM connector's EDID and updates `font-dpi` in `/etc/kmscon/kmscon.conf`,
+keeping `font-size=16`.
+
 If kmscon cannot start, `OnFailure=mainmenu-console.service` runs the menu
 directly on the kernel console. `mainmenu-console.service` keeps
 `TERM=linux` for that case; kmscon sessions use `TERM=xterm-256color` from

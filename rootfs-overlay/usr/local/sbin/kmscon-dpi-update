@@ -1,0 +1,169 @@
+#!/usr/bin/python3
+"""Set kmscon's font-dpi from the active display's EDID.
+
+This runs as an ExecStartPre hook before kmscon starts. Missing or
+implausible EDID data falls back to a resolution-based scale so the
+console remains usable. The size is kept as 16pt; scaling the PPI changes
+the rendered pixel height.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+DRM_ROOT = Path(os.environ.get("KMSCON_DPI_DRM_ROOT", "/sys/class/drm"))
+CONF = Path(os.environ.get("KMSCON_DPI_CONF", "/etc/kmscon/kmscon.conf"))
+
+MIN_DPI = 96
+MAX_DPI = 288
+DEFAULT_DPI = 96
+
+
+def read_text(path: Path) -> str | None:
+    try:
+        return path.read_text()
+    except OSError:
+        return None
+
+
+def parse_mode(path: Path) -> tuple[int, int] | None:
+    text = read_text(path)
+    if not text:
+        return None
+    for line in text.splitlines():
+        line = line.strip().lower()
+        if "x" not in line:
+            continue
+        try:
+            width, height = (int(part) for part in line.split("x", 1))
+        except ValueError:
+            continue
+        if width > 0 and height > 0:
+            return width, height
+    return None
+
+
+def dpi_from_edid(edid: bytes, mode: tuple[int, int] | None) -> int | None:
+    if len(edid) < 128:
+        return None
+    width_cm = edid[21] | (edid[22] << 8)
+    height_cm = edid[23] | (edid[24] << 8)
+    if width_cm <= 0 or height_cm <= 0:
+        return None
+    if mode is None:
+        width = edid[56] | ((edid[58] & 0xF0) << 4)
+        height = edid[59] | ((edid[61] & 0xF0) << 4)
+        if width <= 0 or height <= 0:
+            return None
+        mode = (width, height)
+    width, height = mode
+    dpi_x = width / (width_cm / 2.54)
+    dpi_y = height / (height_cm / 2.54)
+    dpi = (dpi_x + dpi_y) / 2.0
+    if not 40.0 <= dpi <= 500.0:
+        return None
+    return round(dpi)
+
+
+def fallback_dpi(mode: tuple[int, int] | None) -> int:
+    if mode is None:
+        return DEFAULT_DPI
+    longest = max(mode)
+    if longest >= 3840:
+        return 192
+    if longest >= 2560:
+        return 144
+    return DEFAULT_DPI
+
+
+def detect_dpi() -> tuple[int | None, str | None]:
+    candidates = []
+    for status_path in sorted(DRM_ROOT.glob("card*-*/status")):
+        status = read_text(status_path)
+        if not status or status.strip() != "connected":
+            continue
+        connector = status_path.parent
+        mode = parse_mode(connector / "modes")
+        try:
+            edid = (connector / "edid").read_bytes()
+        except OSError:
+            edid = b""
+        dpi = dpi_from_edid(edid, mode)
+        if dpi is None:
+            dpi = fallback_dpi(mode)
+        dpi = max(MIN_DPI, min(MAX_DPI, dpi))
+        enabled = (read_text(connector / "enabled") or "").strip() == "enabled"
+        candidates.append((enabled, dpi, connector.name))
+    if not candidates:
+        return None, None
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    _, dpi, name = candidates[0]
+    return dpi, name
+
+
+def update_config(dpi: int) -> bool:
+    try:
+        original = CONF.read_text()
+    except OSError as exc:
+        print(f"kmscon-dpi-update: cannot read {CONF}: {exc}", file=sys.stderr)
+        return False
+
+    output = []
+    replaced = False
+    for line in original.splitlines():
+        if re.match(r"^\s*font-dpi\s*=", line):
+            if not replaced:
+                output.append(f"font-dpi={dpi}")
+                replaced = True
+            continue
+        output.append(line)
+    if not replaced:
+        output.append(f"font-dpi={dpi}")
+
+    content = "\n".join(output) + "\n"
+    if content == original:
+        return False
+
+    try:
+        mode = CONF.stat().st_mode & 0o777
+    except OSError:
+        mode = 0o644
+    try:
+        fd, tmp_name = tempfile.mkstemp(prefix=".kmscon.conf.", dir=str(CONF.parent))
+        try:
+            with os.fdopen(fd, "w") as handle:
+                handle.write(content)
+            os.chmod(tmp_name, mode)
+            os.replace(tmp_name, CONF)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+    except OSError as exc:
+        print(f"kmscon-dpi-update: cannot write {CONF}: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
+def main() -> int:
+    try:
+        dpi, connector = detect_dpi()
+        if dpi is None:
+            print("kmscon-dpi-update: no connected display", file=sys.stderr)
+            return 0
+        changed = update_config(dpi)
+        suffix = " (updated)" if changed else ""
+        print(f"kmscon-dpi-update: {connector}: {dpi} dpi{suffix}", file=sys.stderr)
+    except Exception as exc:  # never prevent the console from starting
+        print(f"kmscon-dpi-update: {exc}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

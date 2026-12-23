@@ -13,6 +13,7 @@ OnFailure=mainmenu-console.service
 
 [Service]
 Type=idle
+ExecStartPre=/usr/local/sbin/kmscon-dpi-update
 ExecStart=/usr/bin/kmscon --vt=tty1 --seats=seat0 --no-switchvt --login -- /usr/bin/env HOME=/root LANG=C.UTF-8 LOGNAME=root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin USER=root /usr/local/sbin/mainmenu --shell-on-exit
 UtmpIdentifier=tty1
 TTYPath=/dev/tty1
