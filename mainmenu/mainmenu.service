@@ -1,21 +1,24 @@
 [Unit]
-Description=Kalumith network setup menu
+Description=Kalumith network setup menu on tty1 (kmscon)
 After=systemd-networkd.service
+After=systemd-user-sessions.service
+After=getty-pre.target
+After=plymouth-quit-wait.service
+After=rc-local.service
 Wants=systemd-networkd.service
+Before=getty.target
 Conflicts=getty@tty1.service
+Conflicts=kmsconvt@tty1.service
+OnFailure=mainmenu-console.service
 
 [Service]
-Type=simple
-Environment=TERM=linux
-Environment=LANG=C.UTF-8
-ExecStart=/usr/local/sbin/mainmenu --shell-on-exit
-StandardInput=tty
-StandardOutput=tty
-StandardError=tty
+Type=idle
+ExecStart=/usr/bin/kmscon --vt=tty1 --seats=seat0 --no-switchvt --login -- /usr/bin/env HOME=/root LANG=C.UTF-8 LOGNAME=root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin USER=root /usr/local/sbin/mainmenu --shell-on-exit
+UtmpIdentifier=tty1
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
-TTYVTDisallocate=no
+TTYVTDisallocate=yes
 
 [Install]
 WantedBy=multi-user.target

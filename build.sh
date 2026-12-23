@@ -46,6 +46,11 @@ for f in \
     "$REPO_ROOT/Resources/ms-sys/ms-sys-2.8.0.tar.gz" \
     "$REPO_ROOT/Resources/bcd-sys/Linux/bcd-sys.sh" \
     "$REPO_ROOT/Resources/userspace-packages.txt" \
+    "$REPO_ROOT/mainmenu/mainmenu-console.service" \
+    "$REPO_ROOT/third-party/LxgwBright-Code/OFL.txt" \
+    "$REPO_ROOT/third-party/LxgwBright-Code/SHA256SUMS" \
+    "$REPO_ROOT/third-party/README.md" \
+    "$REPO_ROOT/rootfs-overlay/etc/kmscon/kmscon.conf" \
     "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service"; do
     [ -f "$f" ] || {
         echo "Missing required repository file: $f" >&2
@@ -119,6 +124,9 @@ EOF
 ensure_base
 ensure_snap_seed
 
+log "Verifying LXGW Bright Code font files"
+(cd "$REPO_ROOT/third-party/LxgwBright-Code" && sha256sum -c SHA256SUMS >/dev/null)
+
 log "Building mainmenu on the host"
 make -C "$REPO_ROOT/mainmenu" >/dev/null
 [ -x "$REPO_ROOT/mainmenu/mainmenu" ] || {
@@ -175,16 +183,51 @@ chroot "$STAGE" /bin/bash -c '
     apt-get clean
 '
 
+[ -x "$STAGE/usr/bin/kmscon" ] || {
+    echo "kmscon package did not install /usr/bin/kmscon" >&2
+    exit 1
+}
+
+# The kmscon package enables kmsconvt@tty1 during postinst. tty1 is owned by
+# mainmenu.service, which starts kmscon itself, so only keep kmscon for VTs
+# that systemd starts on demand.
+rm -f "$STAGE/etc/systemd/system/getty.target.wants/kmsconvt@tty1.service"
+
 log "Applying rootfs overlay"
 cp -a "$REPO_ROOT/rootfs-overlay/." "$STAGE/"
 chmod 0755 "$STAGE/usr/local/sbin/wifi-up.sh"
 install -D -m 0644 "$REPO_ROOT/mainmenu/mainmenu.service" \
     "$STAGE/etc/systemd/system/mainmenu.service"
+install -D -m 0644 "$REPO_ROOT/mainmenu/mainmenu-console.service" \
+    "$STAGE/etc/systemd/system/mainmenu-console.service"
 install -D -m 0755 "$REPO_ROOT/mainmenu/mainmenu" \
     "$STAGE/usr/local/sbin/mainmenu"
 ln -sfn /usr/local/sbin/mainmenu "$STAGE/usr/local/bin/mainmenu"
 install -D -m 0644 "$REPO_ROOT/Lab/AGENTS.md" "$STAGE/root/AGENTS.md"
 install -D -m 0644 "$REPO_ROOT/Lab/TOOLS.md" "$STAGE/root/TOOLS.md"
+
+log "Installing LXGW Bright Code font"
+FONT_DIR="$STAGE/usr/share/fonts/truetype/lxgw-bright-code"
+install -d -m 0755 "$FONT_DIR"
+install -m 0644 \
+    "$REPO_ROOT/third-party/LxgwBright-Code/LxgwBrightCode/"*.ttf \
+    "$FONT_DIR/"
+install -D -m 0644 "$REPO_ROOT/third-party/LxgwBright-Code/OFL.txt" \
+    "$STAGE/usr/share/doc/lxgw-bright-code/copyright"
+install -D -m 0644 "$REPO_ROOT/third-party/LxgwBright-Code/README.md" \
+    "$STAGE/usr/share/doc/lxgw-bright-code/README.md"
+install -D -m 0644 "$REPO_ROOT/third-party/LxgwBright-Code/VERSION" \
+    "$STAGE/usr/share/doc/lxgw-bright-code/VERSION"
+install -D -m 0644 "$REPO_ROOT/third-party/LxgwBright-Code/SHA256SUMS" \
+    "$STAGE/usr/share/doc/lxgw-bright-code/SHA256SUMS"
+install -D -m 0644 "$REPO_ROOT/third-party/README.md" \
+    "$STAGE/usr/share/doc/lxgw-bright-code/PROVENANCE.md"
+chroot "$STAGE" /usr/bin/fc-cache -f >/dev/null
+chroot "$STAGE" /usr/bin/fc-match -f '%{family}\n' 'LXGW Bright Code' \
+    | grep -qx 'LXGW Bright Code' || {
+        echo "fontconfig cannot resolve LXGW Bright Code" >&2
+        exit 1
+    }
 
 log "Installing BCD-SYS"
 rm -rf "$STAGE/tmp/BCD-SYS-src"

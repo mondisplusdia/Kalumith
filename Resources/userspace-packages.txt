@@ -50,6 +50,7 @@ fatattr
 fdisk
 findutils
 firmware-sof-signed
+fontconfig
 fuse3
 gcc-16-base
 gdisk
@@ -85,6 +86,7 @@ iw
 jq
 klibc-utils
 kmod
+kmscon
 libacl1
 libaio1t64
 libapparmor1

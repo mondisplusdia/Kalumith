@@ -9,8 +9,18 @@
 ## Acknowledgements
 
 Thanks to [jpz4085](https://github.com/jpz4085) for
-[BCD-SYS](https://github.com/jpz4085/BCD-SYS), and Henrik Carlqvist for
-[MS-SYS](http://ms-sys.sourceforge.net/).
+[BCD-SYS](https://github.com/jpz4085/BCD-SYS), Henrik Carlqvist for
+[MS-SYS](http://ms-sys.sourceforge.net/), the
+[kmscon](https://github.com/kmscon/kmscon) project for the KMS/DRM system
+console, and [LXGW](https://github.com/lxgw) for
+[LXGW Bright Code](https://github.com/lxgw/LxgwBright-Code).
+
+kmscon is installed from the Ubuntu `kmscon` package; its complete copyright
+and license information is installed at
+`/usr/share/doc/kmscon/copyright`. LXGW Bright Code is licensed under the SIL
+Open Font License 1.1; the full license text and copyright notices are
+vendored in
+[`third-party/LxgwBright-Code/OFL.txt`](third-party/LxgwBright-Code/OFL.txt).
 
 ## One-command rootfs build
 
@@ -43,14 +53,14 @@ headers, network access, `curl`, and `snap`. Cached resources are stored in
 4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
 6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
-7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
+7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
 8. 最后报告：执行的命令、rootfs 路径、ISO 路径、SHA256、ISO 大小、验证结果，以及任何失败或缺失项。
 ```
 
 This repository builds a Linux live deployment environment and the host-side
 tools needed to install an operating system on a target machine.
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-23.
 
 ## Layout
 
@@ -59,6 +69,7 @@ Last updated: 2026-12-20.
 | `mainmenu/` | C++ ncurses network/proxy setup menu |
 | `Resources/bcd-sys/` | BCD-SYS upstream source and templates |
 | `Resources/userspace-packages.txt` | Package manifest of the live rootfs |
+| `third-party/` | Vendored third-party assets, including the LXGW Bright Code font |
 | `initrd/` | Unpacked live initrd source |
 | `iso/` | ISO boot skeleton (vmlinuz, initrd, GRUB config) |
 | `scripts/` | Helper scripts such as `pack-initrd.sh` |
@@ -76,6 +87,7 @@ in `../Kalumith-build/`. The latest image is:
 The live image is built from an Ubuntu 26.04.1 rootfs with:
 
 - kernel `7.0.0-48-generic`
+- kmscon KMS/DRM console with the LXGW Bright Code font on `tty1` and VTs
 - `systemd-networkd` and `systemd-resolved`
 - Wi-Fi support for `wl*` and `mlan*` interfaces
 - Marvell `mwifiex` firmware and in-tree `cfg80211` for Surface-class hardware
@@ -140,12 +152,36 @@ upstream 2.8.0 and installed as `/usr/bin/ms-sys`. Provenance is stored at
 
 ## mainmenu
 
-`mainmenu` runs on `tty1` and provides root password setup, network selection,
-HTTP proxy configuration, and a root shell. See
-[mainmenu/README.md](mainmenu/README.md).
+`mainmenu` runs on `tty1` inside kmscon and provides root password setup,
+network selection, HTTP proxy configuration, and a root shell. It is started
+by `mainmenu.service`, which uses kmscon's login mode. `kmsconvt@tty1.service`
+is masked so that the menu is the only owner of `tty1`, while other VTs use
+`kmsconvt@` through the `autovt@` alias. If kmscon cannot start, systemd
+starts `mainmenu-console.service` and the menu runs directly on the kernel
+`tty1` as a fallback. See [mainmenu/README.md](mainmenu/README.md).
 
 Wi-Fi currently supports open networks and WPA/WPA2-PSK. WPA3-SAE and
 802.1X/enterprise networks are not yet implemented.
+
+## kmscon
+
+The live rootfs installs Ubuntu's `kmscon` package. The configuration at
+`/etc/kmscon/kmscon.conf` uses the Pango font engine with `LXGW Bright Code`
+at 16px, and sets `TERM=xterm-256color` for sessions. New VTs use
+`kmsconvt@` through the `autovt@` alias; `tty1` is handled by
+`mainmenu.service` as described above.
+
+The font family is vendored under
+[`third-party/LxgwBright-Code/`](third-party/LxgwBright-Code/) as unmodified
+TTF files licensed under SIL OFL 1.1. The build verifies the recorded
+checksums, installs the fonts to
+`/usr/share/fonts/truetype/lxgw-bright-code/`, installs the license,
+README, version, checksums, and provenance documents under
+`/usr/share/doc/lxgw-bright-code/`, and refreshes the fontconfig cache.
+kmscon's own copyright file is installed by its Ubuntu package at
+`/usr/share/doc/kmscon/copyright`. See
+[third-party/README.md](third-party/README.md) for provenance and license
+details.
 
 ## Windows deployment
 
@@ -227,6 +263,11 @@ cd mainmenu
 make
 install -m 0755 mainmenu ../Kalumith-build/build/rootfs/usr/local/sbin/mainmenu
 ```
+
+`build.sh` also installs both `mainmenu.service` and
+`mainmenu-console.service`, copies the rootfs overlay (including the kmscon
+configuration), and installs the LXGW Bright Code font and its license
+documents.
 
 The ISO rootfs is then re-staged, squashed with `mksquashfs`, and assembled
 with `grub-mkrescue`. The live initrd source is in `initrd/`; regenerate the

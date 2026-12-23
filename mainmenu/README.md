@@ -25,10 +25,23 @@ On Ubuntu the build needs `g++` and `libncurses-dev`.
 
 ## Runtime integration
 
-The service file is `mainmenu.service`. It runs on `/dev/tty1`, so
-`getty@tty1.service` should be disabled. The rootfs must have
-`wpa_supplicant`, `iw`, `rfkill`, `iproute2`, `systemd-networkd`,
-`systemd-resolved`, `openssh-server`, and `passwd` (`chpasswd`).
+The service file is `mainmenu.service`. On Kalumith it starts kmscon on
+`/dev/tty1` in login mode and runs `mainmenu --shell-on-exit` as the session
+program. `kmsconvt@tty1.service` is masked and the service conflicts with
+`getty@tty1.service`, so the menu is the only owner of `tty1`. Other VTs use
+kmscon through the `autovt@` alias supplied by the `kmscon` package.
+
+If kmscon cannot start, `OnFailure=mainmenu-console.service` runs the menu
+directly on the kernel console. `mainmenu-console.service` keeps
+`TERM=linux` for that case; kmscon sessions use `TERM=xterm-256color` from
+`/etc/kmscon/kmscon.conf`. kmscon's default `reset-env` clears the child
+environment, so `mainmenu.service` uses `/usr/bin/env` to restore `HOME`,
+`LANG`, `LOGNAME`, `PATH`, and `USER` before starting the menu.
+
+The rootfs must have `wpa_supplicant`, `iw`, `rfkill`, `iproute2`,
+`systemd-networkd`, `systemd-resolved`, `openssh-server`, `passwd`
+(`chpasswd`), `kmscon`, `fontconfig`, and the LXGW Bright Code font
+installed under `/usr/share/fonts/truetype/lxgw-bright-code/`.
 
 The root password is required before the menu can continue. The program
 stores it with `/usr/sbin/chpasswd` so it is never placed in a command line.
@@ -51,8 +64,9 @@ After exiting to the root shell, run `mainmenu` to return to the menu. The
 `/usr/local/bin/mainmenu` symlink is also installed. Running it manually does
 not use `--shell-on-exit`, so quitting returns to the existing shell.
 
-The UI uses ASCII labels so it renders on the VGA console without a CJK
-console font. The Wi-Fi interface is selected automatically by reading
+The UI uses ASCII labels so it still renders on the VGA console fallback
+without a CJK console font. kmscon uses LXGW Bright Code for the main
+console. The Wi-Fi interface is selected automatically by reading
 `/sys/class/net`/`iw dev`; the chosen interface is passed to
 `wifi.service` via `/run/wpa_supplicant-interface`.
 

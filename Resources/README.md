@@ -16,3 +16,8 @@ are intentionally kept outside Git in `../Kalumith-build/`:
   and the legacy BCD-SYS v2.4 source archive.
 - `../Kalumith-build/legacy/` — old `agentos-bcd` builder and VM test files.
 - `../Kalumith-build/build/` — generated rootfs, live-stage, initrd, and ISO.
+
+The live system console uses kmscon, installed from the Ubuntu `kmscon`
+package rather than vendored here. Its font, LXGW Bright Code, is vendored
+in `../third-party/LxgwBright-Code/` under SIL OFL 1.1. See
+`../third-party/README.md` for provenance and license details.

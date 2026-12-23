@@ -243,7 +243,9 @@ bcd-sys -f uefi -s /mnt/esp -c /mnt/win
 | 工具 | 用途 |
 |---|---|
 | `mksquashfs` / `unsquashfs` | SquashFS 制作/查看/解包（`unsquashfs -l`、`unsquashfs -d`，squashfs-tools 4.7.5） |
+| `kmscon` | KMS/DRM 系统控制台；tty1 运行 mainmenu，其余 VT 通过 `autovt@` 启动 |
 | `mainmenu` | tty1 网络/代理/root 密码菜单 |
+| `LXGW Bright Code` | kmscon 控制台字体（SIL OFL 1.1，`/usr/share/fonts/truetype/lxgw-bright-code/`） |
 | `bcd-sys` | Windows BCD/启动文件配置 |
 | `curl` / `wget` / `aria2c` | 联网下载依赖 |
 
@@ -297,7 +299,7 @@ subiquity  26.04.1   7403   26.04/stable   canonical**  classic
 ```
 
 `subiquity` 和 `curtin` 命令已可用；Subiquity 不会自动接管 tty1，仍由
-`mainmenu` 管理安装入口。
+kmscon 中的 `mainmenu` 管理安装入口。
 
 ## 13. 已知不包含
 

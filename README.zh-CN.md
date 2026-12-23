@@ -9,8 +9,15 @@
 ## 致谢
 
 感谢 [jpz4085](https://github.com/jpz4085) 的
-[BCD-SYS](https://github.com/jpz4085/BCD-SYS)，以及 Henrik Carlqvist 的
-[MS-SYS](http://ms-sys.sourceforge.net/)。
+[BCD-SYS](https://github.com/jpz4085/BCD-SYS)，Henrik Carlqvist 的
+[MS-SYS](http://ms-sys.sourceforge.net/)，[kmscon](https://github.com/kmscon/kmscon)
+项目提供的 KMS/DRM 系统控制台，以及 [LXGW](https://github.com/lxgw) 的
+[LXGW Bright Code](https://github.com/lxgw/LxgwBright-Code)。
+
+kmscon 通过 Ubuntu 的 `kmscon` 软件包安装，完整版权与许可证信息保存在
+镜像内的 `/usr/share/doc/kmscon/copyright`。LXGW Bright Code 使用 SIL Open
+Font License 1.1 授权，完整许可证文本与版权声明保存在
+[`third-party/LxgwBright-Code/OFL.txt`](third-party/LxgwBright-Code/OFL.txt)。
 
 ## 一键构建 rootfs
 
@@ -42,14 +49,14 @@ Subiquity snap seed。
 4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
 6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
-7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
+7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
 8. 最后报告：执行的命令、rootfs 路径、ISO 路径、SHA256、ISO 大小、验证结果，以及任何失败或缺失项。
 ```
 
 本仓库用于构建 Linux live 部署环境，以及向目标机器安装操作系统所需的
 主机侧工具。
 
-最后更新：2026-12-20。
+最后更新：2026-12-23。
 
 ## 目录结构
 
@@ -58,6 +65,7 @@ Subiquity snap seed。
 | `mainmenu/` | C++ ncurses 网络/代理设置菜单 |
 | `Resources/bcd-sys/` | BCD-SYS 上游源码和模板 |
 | `Resources/userspace-packages.txt` | live rootfs 的软件包清单 |
+| `third-party/` | 仓库内置的第三方资源，包括 LXGW Bright Code 字体 |
 | `initrd/` | 解包后的 live initrd 源码 |
 | `iso/` | ISO 启动骨架（vmlinuz、initrd、GRUB 配置） |
 | `scripts/` | 辅助脚本，例如 `pack-initrd.sh` |
@@ -75,6 +83,7 @@ Subiquity snap seed。
 Live 镜像基于 Ubuntu 26.04.1 rootfs 构建，包含：
 
 - 内核 `7.0.0-48-generic`
+- 在 `tty1` 和各个 VT 上使用 LXGW Bright Code 字体的 kmscon KMS/DRM 控制台
 - `systemd-networkd` 和 `systemd-resolved`
 - 针对 `wl*` 和 `mlan*` 接口的 Wi-Fi 支持
 - Marvell `mwifiex` 固件和内核树内 `cfg80211`，适用于 Surface 类硬件
@@ -136,11 +145,31 @@ Ubuntu 26.04 仓库中没有 `ms-sys`；它由上游 2.8.0 源码编译，并安
 
 ## mainmenu
 
-`mainmenu` 运行在 `tty1`，提供 root 密码设置、网络选择、HTTP 代理配置
-和 root shell。详见 [mainmenu/README.md](mainmenu/README.md)。
+`mainmenu` 在 kmscon 中的 `tty1` 上运行，提供 root 密码设置、网络选择、
+HTTP 代理配置和 root shell。它由 `mainmenu.service` 以 kmscon 登录模式
+启动。`kmsconvt@tty1.service` 已被屏蔽，以确保 `tty1` 只由菜单占用；其他
+VT 通过 `autovt@` 别名使用 `kmsconvt@`。如果 kmscon 无法启动，systemd
+会启动 `mainmenu-console.service`，回退到内核 `tty1` 上直接运行菜单。详见
+[mainmenu/README.md](mainmenu/README.md)。
 
 Wi-Fi 目前支持开放网络和 WPA/WPA2-PSK。WPA3-SAE 和
 802.1X/企业网络尚未实现。
+
+## kmscon
+
+live rootfs 会安装 Ubuntu 的 `kmscon` 软件包。`/etc/kmscon/kmscon.conf`
+使用 Pango 字体引擎和 16px 的 `LXGW Bright Code`，并为会话设置
+`TERM=xterm-256color`。新 VT 通过 `autovt@` 别名使用 `kmsconvt@`；
+`tty1` 由上述 `mainmenu.service` 管理。
+
+字体家族以未经修改的 TTF 文件形式内置在
+[`third-party/LxgwBright-Code/`](third-party/LxgwBright-Code/)，使用
+SIL OFL 1.1 授权。构建时会校验记录的校验和，将字体安装到
+`/usr/share/fonts/truetype/lxgw-bright-code/`，将许可证、README、版本、
+校验和及来源说明安装到 `/usr/share/doc/lxgw-bright-code/`，并刷新
+fontconfig 缓存。kmscon 自身的版权文件由 Ubuntu 软件包安装到
+`/usr/share/doc/kmscon/copyright`。来源与许可详情见
+[third-party/README.md](third-party/README.md)。
 
 ## Windows 部署
 
@@ -220,6 +249,10 @@ cd mainmenu
 make
 install -m 0755 mainmenu ../Kalumith-build/build/rootfs/usr/local/sbin/mainmenu
 ```
+
+`build.sh` 还会安装 `mainmenu.service` 和 `mainmenu-console.service`，
+复制 rootfs overlay（包括 kmscon 配置），并安装 LXGW Bright Code 字体及其
+许可证文档。
 
 随后重新暂存 ISO rootfs，使用 `mksquashfs` 打包，并使用
 `grub-mkrescue` 组装 ISO。live initrd 源码位于 `initrd/`；使用下面的
