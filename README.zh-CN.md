@@ -149,7 +149,8 @@ Ubuntu 26.04 仓库中没有 `ms-sys`；它由上游 2.8.0 源码编译，并安
 ## mainmenu
 
 `mainmenu` 在 kmscon 中的 `tty1` 上运行，提供 root 密码设置、网络选择、
-HTTP 代理配置和 root shell。它由 `mainmenu.service` 以 kmscon 登录模式
+HTTP 代理配置、笔记本电量显示、Zoncise harness 的 `Agent` 入口、
+`Poweroff`/`Reboot` 操作和 root shell。它由 `mainmenu.service` 以 kmscon 登录模式
 启动。`kmsconvt@tty1.service` 已被屏蔽，以确保 `tty1` 只由菜单占用；其他
 VT 通过 `autovt@` 别名使用 `kmsconvt@`。如果 kmscon 无法启动，systemd
 会启动 `mainmenu-console.service`，回退到内核 `tty1` 上直接运行菜单。详见

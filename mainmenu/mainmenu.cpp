@@ -26,7 +26,7 @@ using std::string;
 using std::vector;
 
 static bool g_shell_on_exit = false;
-static const int kMenuCount = 6;
+static const int kMenuCount = 9;
 
 struct CmdResult {
     int status;
@@ -392,6 +392,75 @@ static string current_proxy() {
     return trim(s);
 }
 
+static bool read_number(const string& path, long long& value) {
+    string raw;
+    if (!read_file(path, raw)) {
+        return false;
+    }
+    raw = trim(raw);
+    if (raw.empty()) {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    long long parsed = std::strtoll(raw.c_str(), &end, 10);
+    if (errno != 0 || end == raw.c_str()) {
+        return false;
+    }
+    value = parsed;
+    return true;
+}
+
+// The kernel's ACPI battery driver reads the Embedded Controller and exposes
+// the result through /sys/class/power_supply.  Prefer BAT* so USB/phone
+// charging supplies are not mistaken for the laptop battery.
+static string battery_summary() {
+    string chosen;
+    for (const string& name : dir_entries("/sys/class/power_supply")) {
+        if (!starts_with(name, "BAT")) {
+            continue;
+        }
+        string type;
+        if (!read_file("/sys/class/power_supply/" + name + "/type", type)) {
+            continue;
+        }
+        if (trim(type) != "Battery") {
+            continue;
+        }
+        chosen = name;
+        break;
+    }
+    if (chosen.empty()) {
+        return "";
+    }
+    const string base = "/sys/class/power_supply/" + chosen;
+    long long capacity = -1;
+    if (!read_number(base + "/capacity", capacity)) {
+        long long now = 0;
+        long long full = 0;
+        if (read_number(base + "/energy_now", now) &&
+            read_number(base + "/energy_full", full) && full > 0) {
+            capacity = (now * 100 + full / 2) / full;
+        } else if (read_number(base + "/charge_now", now) &&
+                   read_number(base + "/charge_full", full) && full > 0) {
+            capacity = (now * 100 + full / 2) / full;
+        }
+    }
+    if (capacity < 0) {
+        return "";
+    }
+    capacity = std::max<long long>(0, std::min<long long>(100, capacity));
+    string status;
+    if (read_file(base + "/status", status)) {
+        status = trim(status);
+    }
+    string out = "Battery: " + std::to_string(capacity) + "%";
+    if (!status.empty() && status != "Unknown") {
+        out += " (" + status + ")";
+    }
+    return out;
+}
+
 static bool apply_proxy(const string& input) {
     string url = trim(input);
     if (!url.empty() && url.find("://") == string::npos) {
@@ -550,6 +619,25 @@ static void message_box(const string& title, const string& text) {
     mvaddnstr(LINES - 2, 2, "Press any key...", COLS - 4);
     refresh();
     getch();
+}
+
+static bool confirm_box(const string& title, const string& text) {
+    erase();
+    attrset(A_BOLD);
+    mvaddnstr(0, 1, title.c_str(), COLS - 2);
+    attrset(A_NORMAL);
+    mvhline(1, 1, '-', COLS - 2);
+    int y = 3;
+    for (const string& line : split_lines(text)) {
+        if (y >= LINES - 2) {
+            break;
+        }
+        mvaddnstr(y++, 2, line.c_str(), COLS - 4);
+    }
+    mvaddnstr(LINES - 2, 2, "Press y to confirm, any other key to cancel", COLS - 4);
+    refresh();
+    int ch = getch();
+    return ch == 'y' || ch == 'Y';
 }
 
 static int select_menu(const string& title, const vector<string>& header,
@@ -889,21 +977,87 @@ static void proxy_flow() {
     }
 }
 
+static void run_agent_flow() {
+    const string path = "/opt/zoncise/harness/main";
+    if (access(path.c_str(), X_OK) != 0) {
+        message_box("Agent", "Zoncise harness not found:\n" + path);
+        return;
+    }
+
+    def_prog_mode();
+    endwin();
+    std::fflush(stdout);
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        execl(path.c_str(), "main", static_cast<char*>(nullptr));
+        std::perror("exec /opt/zoncise/harness/main");
+        _exit(127);
+    }
+
+    int status = 0;
+    bool failed = (pid < 0);
+    if (!failed) {
+        while (waitpid(pid, &status, 0) < 0) {
+            if (errno != EINTR) {
+                failed = true;
+                break;
+            }
+        }
+        if (!failed && WIFEXITED(status) && WEXITSTATUS(status) == 127) {
+            failed = true;
+        }
+    }
+
+    reset_prog_mode();
+    clearok(stdscr, TRUE);
+    curs_set(0);
+    if (failed) {
+        message_box("Agent", "Failed to start the Zoncise harness.");
+    }
+}
+
+static void power_flow(bool reboot) {
+    const string name = reboot ? "Reboot" : "Poweroff";
+    const string text = reboot ? "Reboot the machine now?"
+                               : "Power off the machine now?";
+    if (!confirm_box(name, text)) {
+        return;
+    }
+
+    def_prog_mode();
+    endwin();
+    std::fflush(stdout);
+    if (reboot) {
+        execl("/usr/sbin/reboot", "reboot", static_cast<char*>(nullptr));
+    } else {
+        execl("/usr/sbin/poweroff", "poweroff", static_cast<char*>(nullptr));
+    }
+    int err = errno;
+    reset_prog_mode();
+    clearok(stdscr, TRUE);
+    curs_set(0);
+    message_box(name, string("Failed to ") + (reboot ? "reboot" : "power off") +
+                          ": " + std::strerror(err));
+}
+
 static void draw_main_screen(int selected) {
     erase();
+    string title = "Zoncise - Network Setup";
+    string battery = battery_summary();
+    if (!battery.empty()) {
+        title += "  " + battery;
+    }
     attrset(A_BOLD);
-    mvaddnstr(0, 1, "Zoncise - Network Setup", COLS - 2);
+    mvaddnstr(0, 1, title.c_str(), COLS - 2);
     attrset(A_NORMAL);
     mvhline(1, 1, '-', COLS - 2);
 
-    int row = 2;
-    mvaddnstr(row++, 1, ("IP address: " + local_ipv4_summary()).c_str(), COLS - 3);
-    mvaddnstr(row++, 1, "Interfaces:", COLS - 3);
-    int shown = 0;
-    vector<string> wifi = wireless_interfaces();
-    vector<string> wired = wired_interfaces();
+    vector<string> iface_lines;
+    const vector<string> wifi = wireless_interfaces();
+    const vector<string> wired = wired_interfaces();
     for (const string& iface : wifi) {
-        if (row >= 9) {
+        if (iface_lines.size() >= 6) {
             break;
         }
         string ip = ipv4_of(iface);
@@ -912,30 +1066,50 @@ static void draw_main_screen(int selected) {
         if (!ssid.empty()) {
             extra += "  (" + ssid + ")";
         }
-        mvaddnstr(row++, 2, ("Wi-Fi  " + iface + "  " + extra).c_str(), COLS - 4);
-        ++shown;
+        iface_lines.push_back("Wi-Fi  " + iface + "  " + extra);
     }
     for (const string& iface : wired) {
-        if (row >= 9) {
+        if (iface_lines.size() >= 6) {
             break;
         }
         string ip = ipv4_of(iface);
-        mvaddnstr(row++, 2, ("Wired  " + iface + "  " +
-                              (ip.empty() ? "no IPv4" : ip)).c_str(),
-                  COLS - 4);
-        ++shown;
+        iface_lines.push_back("Wired  " + iface + "  " +
+                              (ip.empty() ? "no IPv4" : ip));
     }
-    if (shown == 0 && row < 9) {
-        mvaddnstr(row++, 2, "No network interfaces found.", COLS - 4);
+    if (iface_lines.empty()) {
+        iface_lines.push_back("No network interfaces found.");
     }
-    string proxy = current_proxy();
-    int proxy_row = std::max(row + 1, 9);
-    if (proxy_row > LINES - 8) {
-        proxy_row = std::max(2, LINES - 8);
+
+    const int desired_proxy_row =
+        std::max(9, 4 + static_cast<int>(iface_lines.size()));
+    const int max_menu_y = LINES - 2 - kMenuCount;
+    int menu_y = std::min(std::max(desired_proxy_row + 2, 10),
+                          std::max(3, max_menu_y));
+    if (menu_y < 3) {
+        menu_y = 3;
     }
-    mvaddnstr(proxy_row, 1,
-              ("Proxy: " + (proxy.empty() ? string("(not set)") : proxy)).c_str(),
-              COLS - 3);
+    const int info_bottom = menu_y - 1;
+
+    mvaddnstr(2, 1, ("IP address: " + local_ipv4_summary()).c_str(), COLS - 3);
+
+    int row = 3;
+    const int proxy_row = (info_bottom >= 5) ? info_bottom : -1;
+    const int iface_limit = (proxy_row >= 0) ? proxy_row : info_bottom + 1;
+    if (row < iface_limit) {
+        mvaddnstr(row++, 1, "Interfaces:", COLS - 3);
+        for (const string& line : iface_lines) {
+            if (row >= iface_limit) {
+                break;
+            }
+            mvaddnstr(row++, 2, line.c_str(), COLS - 4);
+        }
+    }
+    if (proxy_row >= 0) {
+        string proxy = current_proxy();
+        mvaddnstr(proxy_row, 1,
+                  ("Proxy: " + (proxy.empty() ? string("(not set)") : proxy)).c_str(),
+                  COLS - 3);
+    }
 
     const bool root_set = root_password_set();
     const vector<string> labels = {
@@ -944,10 +1118,15 @@ static void draw_main_screen(int selected) {
         "Wired network (DHCP)",
         "Set HTTP proxy",
         "Refresh status",
+        "Agent",
         "Continue (root shell)",
+        "Poweroff",
+        "Reboot",
     };
-    int menu_y = std::min(std::max(proxy_row + 2, 10), LINES - 8);
     for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
+        if (menu_y + i >= LINES - 2) {
+            break;
+        }
         if (i == selected) {
             attron(A_REVERSE);
         }
@@ -957,7 +1136,8 @@ static void draw_main_screen(int selected) {
             attroff(A_REVERSE);
         }
     }
-    mvaddnstr(LINES - 2, 2, "Arrows / j k select, Enter or 1-6 activate, q = continue",
+    mvaddnstr(LINES - 2, 2,
+              "Arrows / j k select, Enter or 1-9 activate, q = continue",
               COLS - 4);
     refresh();
 }
@@ -972,7 +1152,7 @@ static void main_loop() {
             selected = (selected + kMenuCount - 1) % kMenuCount;
         } else if (ch == KEY_DOWN || ch == 'j') {
             selected = (selected + 1) % kMenuCount;
-        } else if (ch >= '1' && ch <= '6') {
+        } else if (ch >= '1' && ch <= '9' && ch - '1' < kMenuCount) {
             selected = ch - '1';
             activate = true;
         } else if (ch == '\n' || ch == '\r' || ch == KEY_ENTER) {
@@ -1009,7 +1189,31 @@ static void main_loop() {
                                 "A root password must be set before continuing.");
                     break;
                 }
+                run_agent_flow();
+                break;
+            case 6:
+                if (!root_password_set()) {
+                    message_box("Root password required",
+                                "A root password must be set before continuing.");
+                    break;
+                }
                 return;
+            case 7:
+                if (!root_password_set()) {
+                    message_box("Root password required",
+                                "A root password must be set before continuing.");
+                    break;
+                }
+                power_flow(false);
+                break;
+            case 8:
+                if (!root_password_set()) {
+                    message_box("Root password required",
+                                "A root password must be set before continuing.");
+                    break;
+                }
+                power_flow(true);
+                break;
             default:
                 break;
         }

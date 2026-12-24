@@ -156,7 +156,9 @@ upstream 2.8.0 and installed as `/usr/bin/ms-sys`. Provenance is stored at
 ## mainmenu
 
 `mainmenu` runs on `tty1` inside kmscon and provides root password setup,
-network selection, HTTP proxy configuration, and a root shell. It is started
+network selection, HTTP proxy configuration, laptop battery status, an
+`Agent` entry for the Zoncise harness, `Poweroff`/`Reboot` actions, and a root
+shell. It is started
 by `mainmenu.service`, which uses kmscon's login mode. `kmsconvt@tty1.service`
 is masked so that the menu is the only owner of `tty1`, while other VTs use
 `kmsconvt@` through the `autovt@` alias. If kmscon cannot start, systemd

@@ -6,6 +6,8 @@ It provides:
 
 - Mandatory root password setup on first run, plus a menu item to change it
 - Displays the machine's non-loopback IPv4 addresses on the main screen
+- Displays laptop battery percentage and status from the ACPI/EC battery
+  exposed under `/sys/class/power_supply/BAT*`
 - Wi-Fi scan, WPA/WPA2-PSK or open network connection, and DHCP wait
 - Supports both predictable `wlp*`/`wl*` names and Marvell `mlan*` names
 - Disables Wi-Fi power saving after connecting; uses `networkctl reconfigure`
@@ -13,6 +15,10 @@ It provides:
   fails
 - Wired interface selection with automatic DHCP
 - HTTP/HTTPS proxy configuration for apt and login shells
+- An `Agent` entry that runs the Zoncise harness at
+  `/opt/zoncise/harness/main` in the current terminal and returns to the menu
+  when it exits
+- `Poweroff` and `Reboot` entries with a confirmation prompt
 - A final root shell on exit (`--shell-on-exit`)
 
 ## Build
@@ -47,7 +53,9 @@ environment, so `mainmenu.service` uses `/usr/bin/env` to restore `HOME`,
 The rootfs must have `wpa_supplicant`, `iw`, `rfkill`, `iproute2`,
 `systemd-networkd`, `systemd-resolved`, `openssh-server`, `passwd`
 (`chpasswd`), `kmscon`, `fontconfig`, and the LXGW Bright Code font
-installed under `/usr/share/fonts/truetype/lxgw-bright-code/`.
+installed under `/usr/share/fonts/truetype/lxgw-bright-code/`. The `Agent`
+entry requires `/opt/zoncise/harness/main`; power actions use
+`/usr/sbin/poweroff` and `/usr/sbin/reboot`.
 
 The root password is required before the menu can continue. The program
 stores it with `/usr/sbin/chpasswd` so it is never placed in a command line.
