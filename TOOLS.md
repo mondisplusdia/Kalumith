@@ -246,6 +246,7 @@ bcd-sys -f uefi -s /mnt/esp -c /mnt/win
 | `kmscon` | KMS/DRM 系统控制台；tty1 运行 mainmenu，其余 VT 通过 `autovt@` 启动 |
 | `kmscon-dpi-update` | kmscon 启动前按显示 EDID 更新 `font-dpi` |
 | `mainmenu` | tty1 网络/代理/root 密码菜单 |
+| `main`（Zoncise harness） | `/opt/zoncise/harness/main`，AI Agent TUI；`PATH` 中可直接运行 `main` |
 | `LXGW Bright Code` | kmscon 控制台字体（SIL OFL 1.1，`/usr/share/fonts/truetype/lxgw-bright-code/`） |
 | `bcd-sys` | Windows BCD/启动文件配置 |
 | `curl` / `wget` / `aria2c` | 联网下载依赖 |

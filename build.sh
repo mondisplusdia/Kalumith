@@ -13,7 +13,8 @@ set -Eeuo pipefail
 #
 # The Ubuntu base tarball, Ubuntu packages, and Subiquity snap seed are
 # downloaded on demand when missing. Requires: root, network access, snap,
-# curl, gcc, g++, make, libncurses development headers, tar, chroot, mount.
+# curl, gcc, g++, make, libncurses and libssl development headers, tar,
+# chroot, mount.
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BUILD_ROOT=${ZONCISE_BUILD_ROOT:-"$REPO_ROOT/../Zoncise-build"}
@@ -53,6 +54,11 @@ for f in \
     "$REPO_ROOT/rootfs-overlay/etc/kmscon/kmscon.conf" \
     "$REPO_ROOT/rootfs-overlay/etc/systemd/system/kmsconvt@.service.d/10-zoncise-hidpi.conf" \
     "$REPO_ROOT/rootfs-overlay/usr/local/sbin/kmscon-dpi-update" \
+    "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/Makefile" \
+    "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/LICENSE" \
+    "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/main.cpp" \
+    "$REPO_ROOT/rootfs-overlay/etc/environment" \
+    "$REPO_ROOT/rootfs-overlay/etc/profile.d/10-zoncise-harness.sh" \
     "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service"; do
     [ -f "$f" ] || {
         echo "Missing required repository file: $f" >&2
@@ -136,6 +142,13 @@ make -C "$REPO_ROOT/mainmenu" >/dev/null
     exit 1
 }
 
+log "Building Zoncise harness on the host"
+make -C "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project" >/dev/null
+[ -x "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/build/main" ] || {
+    echo "Zoncise harness build failed" >&2
+    exit 1
+}
+
 log "Preparing $STAGE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
@@ -208,6 +221,14 @@ install -D -m 0755 "$REPO_ROOT/mainmenu/mainmenu" \
 ln -sfn /usr/local/sbin/mainmenu "$STAGE/usr/local/bin/mainmenu"
 install -D -m 0644 "$REPO_ROOT/Lab/AGENTS.md" "$STAGE/root/AGENTS.md"
 install -D -m 0644 "$REPO_ROOT/Lab/TOOLS.md" "$STAGE/root/TOOLS.md"
+
+log "Installing Zoncise harness"
+install -D -m 0755 \
+    "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/build/main" \
+    "$STAGE/opt/zoncise/harness/main"
+install -D -m 0644 \
+    "$REPO_ROOT/Zoncise-Agent-Runtime/Zoncise-Project/LICENSE" \
+    "$STAGE/opt/zoncise/harness/LICENSE"
 
 log "Installing LXGW Bright Code font"
 FONT_DIR="$STAGE/usr/share/fonts/truetype/lxgw-bright-code"
