@@ -1,4 +1,4 @@
-# Generated build outputs are kept outside Git in ../Kalumith-build
+# Generated build outputs are kept outside Git in ../Zoncise-build
 build/
 *.iso
 *.squashfs

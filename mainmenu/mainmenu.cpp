@@ -892,7 +892,7 @@ static void proxy_flow() {
 static void draw_main_screen(int selected) {
     erase();
     attrset(A_BOLD);
-    mvaddnstr(0, 1, "Kalumith - Network Setup", COLS - 2);
+    mvaddnstr(0, 1, "Zoncise - Network Setup", COLS - 2);
     attrset(A_NORMAL);
     mvhline(1, 1, '-', COLS - 2);
 

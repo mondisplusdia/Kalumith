@@ -1,4 +1,4 @@
-# Kalumith live image
+# Zoncise live image
 # The root filesystem is the RAM-backed overlay created by the initramfs.
 # There is no static root block device to list here. Any target system
 # installed by the deployer gets its own /etc/fstab.

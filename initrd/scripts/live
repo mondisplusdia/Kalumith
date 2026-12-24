@@ -1,5 +1,5 @@
 #!/bin/sh
-# Live squashfs + overlay root for Kalumith.
+# Live squashfs + overlay root for Zoncise.
 # Sourced by the stock initramfs-tools /init when boot=live is on the kernel command line.
 
 mount_top() { :; }
@@ -29,7 +29,7 @@ mountroot() {
         fi
     done
 
-    log_begin_msg "Locating Kalumith live medium"
+    log_begin_msg "Locating Zoncise live medium"
 
     # Make sure the devices and filesystem modules we need are ready.
     for m in isofs overlay ahci usb-storage uas xhci_pci; do
@@ -63,7 +63,7 @@ mountroot() {
     done
 
     if [ -z "$dev" ]; then
-        panic "Kalumith live medium not found"
+        panic "Zoncise live medium not found"
     fi
 
     if [ "$use_toram" = 1 ]; then

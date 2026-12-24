@@ -9,13 +9,13 @@ Tracked resource files:
 
 `build.sh` downloads the Ubuntu base tarball, Ubuntu packages, and the
 Subiquity snap seed on demand. Optional local caches and large build inputs
-are intentionally kept outside Git in `../Kalumith-build/`:
+are intentionally kept outside Git in `../Zoncise-build/`:
 
-- `../Kalumith-build/Resources/` — cached Ubuntu base tarball, `.deb`
+- `../Zoncise-build/Resources/` — cached Ubuntu base tarball, `.deb`
   packages, package indexes, `snap-seed/`, old Windows boot research files,
   and the legacy BCD-SYS v2.4 source archive.
-- `../Kalumith-build/legacy/` — old `agentos-bcd` builder and VM test files.
-- `../Kalumith-build/build/` — generated rootfs, live-stage, initrd, and ISO.
+- `../Zoncise-build/legacy/` — old `agentos-bcd` builder and VM test files.
+- `../Zoncise-build/build/` — generated rootfs, live-stage, initrd, and ISO.
 
 The live system console uses kmscon, installed from the Ubuntu `kmscon`
 package rather than vendored here. Its font, LXGW Bright Code, is vendored

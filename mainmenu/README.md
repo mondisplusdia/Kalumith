@@ -25,7 +25,7 @@ On Ubuntu the build needs `g++` and `libncurses-dev`.
 
 ## Runtime integration
 
-The service file is `mainmenu.service`. On Kalumith it starts kmscon on
+The service file is `mainmenu.service`. On Zoncise it starts kmscon on
 `/dev/tty1` in login mode and runs `mainmenu --shell-on-exit` as the session
 program. `kmsconvt@tty1.service` is masked and the service conflicts with
 `getty@tty1.service`, so the menu is the only owner of `tty1`. Other VTs use
@@ -53,7 +53,7 @@ The root password is required before the menu can continue. The program
 stores it with `/usr/sbin/chpasswd` so it is never placed in a command line.
 The deployer SSH policy should allow password authentication, including root
 login while the root password is required; see
-`/etc/ssh/sshd_config.d/00-kalumith-ssh.conf`.
+`/etc/ssh/sshd_config.d/00-zoncise-ssh.conf`.
 
 The program writes:
 
@@ -65,7 +65,7 @@ The program writes:
 - `/etc/profile.d/99-deployer-proxy.sh`
 
 After exiting to the root shell, run `mainmenu` to return to the menu. The
-`/etc/profile.d/00-kalumith-mainmenu.sh` profile snippet keeps
+`/etc/profile.d/00-zoncise-mainmenu.sh` profile snippet keeps
 `/usr/local/sbin` in `PATH` and exports `MAINMENU`; a
 `/usr/local/bin/mainmenu` symlink is also installed. Running it manually does
 not use `--shell-on-exit`, so quitting returns to the existing shell.

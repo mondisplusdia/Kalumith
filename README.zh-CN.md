@@ -1,4 +1,4 @@
-# Kalumith
+# Zoncise
 
 ## Use it at your own risk    本作品不保证你的数据安全，请谨慎使用
 
@@ -26,27 +26,27 @@ sudo ./build.sh
 ```
 
 该命令会基于 Ubuntu base rootfs 和仓库中的 overlay，在
-`../Kalumith-build/build/rootfs` 构建一个全新的 live rootfs。如果目标目录
+`../Zoncise-build/build/rootfs` 构建一个全新的 live rootfs。如果目标目录
 已存在，旧 rootfs 会保留为 `rootfs.old`。
 
 当资源尚未缓存时，脚本会自动下载 Ubuntu base 压缩包、Ubuntu 软件包和
 Subiquity snap seed。
 
 构建需要 root、`gcc`、`g++`、`make`、`libncurses` 开发头文件、网络、
-`curl` 和 `snap`。缓存资源保存在 `../Kalumith-build/Resources/`。
+`curl` 和 `snap`。缓存资源保存在 `../Zoncise-build/Resources/`。
 
 ### AI 构建提示词
 
 复制下面这段提示词给 AI，可以让它直接执行 rootfs 和 ISO 构建：
 
 ```text
-请在当前 Kalumith 仓库中自动完成 rootfs 和可启动 ISO 的构建，并实际执行命令，不要只输出计划。
+请在当前 Zoncise 仓库中自动完成 rootfs 和可启动 ISO 的构建，并实际执行命令，不要只输出计划。
 
 要求：
-1. 确认当前目录是 Kalumith 仓库根目录，检查 README.md、build.sh、Resources/bcd-sys 和 rootfs-overlay 是否存在。
+1. 确认当前目录是 Zoncise 仓库根目录，检查 README.md、build.sh、Resources/bcd-sys 和 rootfs-overlay 是否存在。
 2. 执行 `sudo ./build.sh` 构建 rootfs。脚本需要网络、snap、curl、gcc、g++、make 和 libncurses 开发头文件；缺少依赖时先安装或停止并说明原因。
-3. rootfs 输出到 `../Kalumith-build/build/rootfs`。参考 README.md 的 Build 章节，先将新 rootfs 同步到 `../Kalumith-build/build/live-stage`（参考现有 live-stage 与 rootfs 的差异，保留必要的 live 文件），再生成 `iso/live/filesystem.squashfs`，并使用仓库内的 `iso/` 骨架（`live/vmlinuz`、`live/initrd`、`boot/grub/grub.cfg`）组装 ISO。
-4. 最终 ISO 必须是 `../Kalumith-build/build/kalumith-amd64.iso`，volume label 为 `KALUMITH`，GRUB 菜单项为 `Kalumith (live)`。
+3. rootfs 输出到 `../Zoncise-build/build/rootfs`。参考 README.md 的 Build 章节，先将新 rootfs 同步到 `../Zoncise-build/build/live-stage`（参考现有 live-stage 与 rootfs 的差异，保留必要的 live 文件），再生成 `iso/live/filesystem.squashfs`，并使用仓库内的 `iso/` 骨架（`live/vmlinuz`、`live/initrd`、`boot/grub/grub.cfg`）组装 ISO。
+4. 最终 ISO 必须是 `../Zoncise-build/build/zoncise-amd64.iso`，volume label 为 `ZONCISE`，GRUB 菜单项为 `Zoncise (live)`。
 5. 不要删除或改写 Git 仓库中的源码，不要自动执行 git push，不要写入任何 U 盘或磁盘设备；只构建 ISO。
 6. 如果仓库内 `iso/`、`initrd/` 或其他构建骨架不存在，先报告缺少的文件，不要凭空生成或伪造 initrd。
 7. 构建完成后验证：ISO 文件存在、SHA256、xorriso/El Torito 信息、squashfs 中包含 `/usr/local/bin/bcd-sys`、`/usr/local/sbin/mainmenu`、`/usr/bin/kmscon`、`/etc/kmscon/kmscon.conf`、`/usr/local/sbin/kmscon-dpi-update`、`/usr/share/fonts/truetype/lxgw-bright-code/LXGWBrightCode-Regular.ttf`、`/usr/share/doc/lxgw-bright-code/copyright`、`/usr/share/doc/kmscon/copyright`、`/root/AGENTS.md` 和 `/root/TOOLS.md`。如果主机有 QEMU/OVMF，请做一次 UEFI 启动验证；否则明确说明未做启动验证。
@@ -72,10 +72,10 @@ Subiquity snap seed。
 | `Lab/` | 镜像内的 Agent 指令和工具清单 |
 
 生成的 rootfs、live 暂存目录和 ISO 镜像不提交到 Git，而是保存在
-`../Kalumith-build/`。最新镜像位置：
+`../Zoncise-build/`。最新镜像位置：
 
 ```text
-../Kalumith-build/build/kalumith-amd64.iso
+../Zoncise-build/build/zoncise-amd64.iso
 ```
 
 ## Live 镜像
@@ -254,7 +254,7 @@ mainmenu 的构建方式：
 ```bash
 cd mainmenu
 make
-install -m 0755 mainmenu ../Kalumith-build/build/rootfs/usr/local/sbin/mainmenu
+install -m 0755 mainmenu ../Zoncise-build/build/rootfs/usr/local/sbin/mainmenu
 ```
 
 `build.sh` 还会安装 `mainmenu.service` 和 `mainmenu-console.service`，
@@ -272,11 +272,11 @@ sudo ./scripts/pack-initrd.sh
 squashfs 文件系统使用 zstd 压缩，等级为 19：
 
 ```bash
-mksquashfs ../Kalumith-build/build/live-stage \
+mksquashfs ../Zoncise-build/build/live-stage \
   iso/live/filesystem.squashfs \
   -noappend -comp zstd -Xcompression-level 19 -b 131072
-grub-mkrescue -V KALUMITH \
-  -o ../Kalumith-build/build/kalumith-amd64.iso \
+grub-mkrescue -V ZONCISE \
+  -o ../Zoncise-build/build/zoncise-amd64.iso \
   iso
 ```
 
@@ -284,7 +284,7 @@ grub-mkrescue -V KALUMITH \
 
 ## 许可证
 
-Kalumith 使用 GNU General Public License v3.0 only（`GPL-3.0-only`）授权。
+Zoncise 使用 GNU General Public License v3.0 only（`GPL-3.0-only`）授权。
 详见 [LICENSE](LICENSE)。
 
 仓库内置的 BCD-SYS 源码同样使用 GPLv3；其许可证文件位于

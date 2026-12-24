@@ -1,5 +1,5 @@
 [Unit]
-Description=Kalumith network setup menu on tty1 (kernel console fallback)
+Description=Zoncise network setup menu on tty1 (kernel console fallback)
 After=systemd-networkd.service
 Wants=systemd-networkd.service
 Conflicts=getty@tty1.service

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Kalumith rootfs builder.
+# Zoncise rootfs builder.
 #
 # Defaults:
-#   build cache: ../Kalumith-build
-#   output:      ../Kalumith-build/build/rootfs
+#   build cache: ../Zoncise-build
+#   output:      ../Zoncise-build/build/rootfs
 #
 # Environment overrides:
-#   KALUMITH_BUILD_ROOT, KALUMITH_RESOURCES, KALUMITH_ROOTFS,
-#   KALUMITH_BASE_TARBALL, KALUMITH_BASE_URL, KALUMITH_SNAP_SEED
+#   ZONCISE_BUILD_ROOT, ZONCISE_RESOURCES, ZONCISE_ROOTFS,
+#   ZONCISE_BASE_TARBALL, ZONCISE_BASE_URL, ZONCISE_SNAP_SEED
 #
 # The Ubuntu base tarball, Ubuntu packages, and Subiquity snap seed are
 # downloaded on demand when missing. Requires: root, network access, snap,
 # curl, gcc, g++, make, libncurses development headers, tar, chroot, mount.
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BUILD_ROOT=${KALUMITH_BUILD_ROOT:-"$REPO_ROOT/../Kalumith-build"}
-RESOURCES=${KALUMITH_RESOURCES:-"$BUILD_ROOT/Resources"}
-ROOTFS=${KALUMITH_ROOTFS:-"$BUILD_ROOT/build/rootfs"}
-BASE_TARBALL=${KALUMITH_BASE_TARBALL:-"$RESOURCES/ubuntu-base-26.04.1-base-amd64.tar.gz"}
-BASE_URL=${KALUMITH_BASE_URL:-"https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz"}
+BUILD_ROOT=${ZONCISE_BUILD_ROOT:-"$REPO_ROOT/../Zoncise-build"}
+RESOURCES=${ZONCISE_RESOURCES:-"$BUILD_ROOT/Resources"}
+ROOTFS=${ZONCISE_ROOTFS:-"$BUILD_ROOT/build/rootfs"}
+BASE_TARBALL=${ZONCISE_BASE_TARBALL:-"$RESOURCES/ubuntu-base-26.04.1-base-amd64.tar.gz"}
+BASE_URL=${ZONCISE_BASE_URL:-"https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz"}
 BASE_SHA256="a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a"
-SNAP_SEED=${KALUMITH_SNAP_SEED:-"$RESOURCES/snap-seed"}
+SNAP_SEED=${ZONCISE_SNAP_SEED:-"$RESOURCES/snap-seed"}
 SNAPD_REV=28332
 CORE24_REV=2322
 SUBIQUITY_REV=7403
@@ -51,7 +51,7 @@ for f in \
     "$REPO_ROOT/third-party/LxgwBright-Code/SHA256SUMS" \
     "$REPO_ROOT/third-party/README.md" \
     "$REPO_ROOT/rootfs-overlay/etc/kmscon/kmscon.conf" \
-    "$REPO_ROOT/rootfs-overlay/etc/systemd/system/kmsconvt@.service.d/10-kalumith-hidpi.conf" \
+    "$REPO_ROOT/rootfs-overlay/etc/systemd/system/kmsconvt@.service.d/10-zoncise-hidpi.conf" \
     "$REPO_ROOT/rootfs-overlay/usr/local/sbin/kmscon-dpi-update" \
     "$REPO_ROOT/rootfs-overlay/etc/systemd/system/wifi.service"; do
     [ -f "$f" ] || {
@@ -147,9 +147,9 @@ cleanup() {
     for p in "${MOUNTS[@]}"; do
         if mountpoint -q "$p"; then umount "$p"; fi
     done
-    rm -f "$STAGE/etc/apt/sources.list.d/kalumith-local.list"
+    rm -f "$STAGE/etc/apt/sources.list.d/zoncise-local.list"
     rm -f "$STAGE/usr/sbin/policy-rc.d"
-    rm -f "$STAGE/tmp/kalumith-packages.txt"
+    rm -f "$STAGE/tmp/zoncise-packages.txt"
     if [ -d "$STAGE/etc" ]; then
         rm -f "$STAGE/etc/resolv.conf"
         ln -s ../run/systemd/resolve/stub-resolv.conf "$STAGE/etc/resolv.conf"
@@ -171,14 +171,14 @@ cat > "$STAGE/usr/sbin/policy-rc.d" <<'EOF'
 exit 101
 EOF
 chmod 0755 "$STAGE/usr/sbin/policy-rc.d"
-cp "$REPO_ROOT/Resources/userspace-packages.txt" "$STAGE/tmp/kalumith-packages.txt"
+cp "$REPO_ROOT/Resources/userspace-packages.txt" "$STAGE/tmp/zoncise-packages.txt"
 
 log "Installing rootfs packages"
 chroot "$STAGE" /bin/bash -c '
     set -e
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    xargs -a /tmp/kalumith-packages.txt \
+    xargs -a /tmp/zoncise-packages.txt \
         apt-get install -y --no-install-recommends \
         -o Dpkg::Options::=--force-confdef \
         -o Dpkg::Options::=--force-confold
@@ -262,7 +262,7 @@ cat > "$STAGE/usr/share/doc/ms-sys/README" <<'EOF'
 ms-sys 2.8.0
 Upstream: https://sourceforge.net/projects/ms-sys/files/ms-sys%20stable/2.8.0/
 Source archive: ms-sys-2.8.0.tar.gz
-Built during Kalumith rootfs construction; installed into /usr/bin/ms-sys.
+Built during Zoncise rootfs construction; installed into /usr/bin/ms-sys.
 The Ubuntu 26.04 archive does not provide a ms-sys package, so this binary is
 installed outside dpkg.
 EOF
@@ -270,7 +270,7 @@ rm -rf "$MSYS_TMP"
 
 log "Cleaning rootfs temporary apt state"
 rm -f "$STAGE/usr/sbin/policy-rc.d"
-rm -f "$STAGE/tmp/kalumith-packages.txt"
+rm -f "$STAGE/tmp/zoncise-packages.txt"
 rm -rf "$STAGE/var/lib/apt/lists/"*
 rm -rf "$STAGE/var/cache/apt/archives/"*.deb "$STAGE/var/cache/apt/archives/partial/"*
 rm -f "$STAGE/etc/resolv.conf"

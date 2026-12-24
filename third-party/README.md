@@ -1,7 +1,7 @@
 # Third-party assets
 
 This directory contains third-party assets that are vendored into the
-Kalumith repository and shipped in the live image.
+Zoncise repository and shipped in the live image.
 
 ## LXGW Bright Code
 

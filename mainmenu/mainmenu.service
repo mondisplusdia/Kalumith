@@ -1,5 +1,5 @@
 [Unit]
-Description=Kalumith network setup menu on tty1 (kmscon)
+Description=Zoncise network setup menu on tty1 (kmscon)
 After=systemd-networkd.service
 After=systemd-user-sessions.service
 After=getty-pre.target
